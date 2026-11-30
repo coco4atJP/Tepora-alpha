@@ -460,7 +460,10 @@ async fn every_container_fallback_has_a_name_and_engine_cleanup_drains() {
     let engine = f.root.join("fake-docker");
     let args = f.root.join("args");
     let killed = f.root.join("killed");
-    fs::write(&engine,format!("#!/bin/sh\nif [ \"$1\" = kill ]; then printf '%s' \"$2\" > '{}'; /bin/sleep 0.08; printf done >> '{}'; exit 0; fi\nprintf '%s\\n' \"$@\" > '{}'\ntrap 'exit 0' TERM\n/bin/sleep 60 & wait\n",killed.display(),killed.display(),args.display())).unwrap();
+    let pending_args = f.root.join("args.pending");
+    // Publish the argument log only after it is complete and the trap is ready.
+    // Existence alone previously let the reader observe a partially written log.
+    fs::write(&engine,format!("#!/bin/sh\nif [ \"$1\" = kill ]; then printf '%s' \"$2\" > '{}'; /bin/sleep 0.08; printf done >> '{}'; exit 0; fi\nprintf '%s\\n' \"$@\" > '{}' || exit 1\ntrap 'exit 0' TERM\n/bin/mv '{}' '{}' || exit 1\n/bin/sleep 60 & wait\n",killed.display(),killed.display(),pending_args.display(),pending_args.display(),args.display())).unwrap();
     fs::set_permissions(&engine, fs::Permissions::from_mode(0o755)).unwrap();
     let mut options = ManagerOptions::default();
     options.facts = f.manager.facts().clone();
