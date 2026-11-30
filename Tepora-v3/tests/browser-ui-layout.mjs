@@ -4,10 +4,10 @@
  */
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {Browser,findBrowser} from '../core/computer/browser.mjs';
 import {browserBundle} from '../core/frontend.mjs';
 
@@ -39,7 +39,13 @@ try{
  const visible=selector=>evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});return !!el&&getComputedStyle(el).display!=='none'&&el.getClientRects().length>0;})()`);
  const check=async(name,run)=>{try{await run();checks.push(name);console.log(`PASS ${name}`);}catch(error){failures.push({name,error:error.message});console.error(`FAIL ${name}: ${error.message}`);}};
  await viewport(1440);
- const {frameTree}=await page.send('Page.getFrameTree');await page.send('Page.setDocumentContent',{frameId:frameTree.frame.id,html});
+ // Commit a real offline document before the UI opens its sandboxed srcdoc iframe.
+ // Injecting the page into a fresh about:blank leaves Chromium without a parent site.
+ const fixture=path.join(temp,'layout.html');
+ await writeFile(fixture,html,'utf8');
+ const fixtureUrl=pathToFileURL(fixture).href;
+ await page.goto(fixtureUrl);
+ await wait(`location.href===${JSON.stringify(fixtureUrl)}`);
  await wait('!!window.uiTest&&!!document.querySelector("#clock-display")?.textContent');
  await check('home boots; a sample artifact reaches revision 3 and approval needs a deliberate hold',async()=>{
   assert.equal(await visible('#composer-input'),true);
