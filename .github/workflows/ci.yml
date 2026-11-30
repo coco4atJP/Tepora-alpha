@@ -67,7 +67,21 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: Tepora-v3
         run: |
+          google-chrome --version
           node tests/browser-monitor.mjs
+          # Keep the layout fixture reproducible while investigating the closure
+          # under the runner's Chrome 158. Monitor still uses the installed browser.
+          chrome_version=157.0.8103.78
+          chrome_sha=9223832977a13db3646201b1341c1f9cf08afa3ceae92540116d7b0c062364fb
+          chrome_dir="$RUNNER_TEMP/tepora-chrome-for-testing"
+          mkdir -p "$chrome_dir"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://storage.googleapis.com/chrome-for-testing-public/$chrome_version/linux64/chrome-linux64.zip" \
+            -o "$chrome_dir/chrome.zip"
+          printf '%s  %s\n' "$chrome_sha" "$chrome_dir/chrome.zip" | sha256sum --check
+          unzip -q "$chrome_dir/chrome.zip" -d "$chrome_dir"
+          export CHROMIUM_PATH="$chrome_dir/chrome-linux64/chrome"
+          "$CHROMIUM_PATH" --version
           node tests/browser-ui-layout.mjs
       # Desktop control on a real X11 display + AT-SPI bus (helper unit tests already run inside quality).
       - name: Desktop helper X11 / AT-SPI smoke

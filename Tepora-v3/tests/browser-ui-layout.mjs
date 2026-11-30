@@ -3,6 +3,7 @@
  * No Python/Playwright dependency, external providers, user data or sandbox bypasses.
  */
 import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +14,14 @@ import {browserBundle} from '../core/frontend.mjs';
 const root=fileURLToPath(new URL('..',import.meta.url)),executable=findBrowser(process.env.CHROMIUM_PATH);
 assert.ok(executable,'Install Chrome/Chromium or set CHROMIUM_PATH before running this optional check.');
 const temp=await mkdtemp(path.join(os.tmpdir(),'tepora-ui-'));
-const browser=new Browser({executable,profileDir:path.join(temp,'profile'),headless:true});
+let browserProcess,browserStderr='';
+const browser=new Browser({executable,profileDir:path.join(temp,'profile'),headless:true},{
+ spawnProcess:(file,args,options)=>{
+  browserProcess=spawn(file,args,options);
+  browserProcess.stderr.on('data',chunk=>{browserStderr=(browserStderr+chunk).slice(-8192);});
+  return browserProcess;
+ }
+});
 const checks=[],failures=[],errors=[];
 try{
  const page=await browser.page('ui-layout');
@@ -197,4 +205,9 @@ try{
  assert.deepEqual(errors,[],'no browser runtime exceptions');
  console.log(JSON.stringify({checks,failures,errors,realModels:false,transport:'offline preview; HTTP regression suite is separate'},null,2));
  assert.equal(failures.length,0,'UI regression checks failed');
+}catch(error){
+ console.error('Layout browser:',JSON.stringify({executable,exitCode:browserProcess?.exitCode,signal:browserProcess?.signalCode}));
+ // Only this test's throwaway browser is logged. Omit local DevTools URLs.
+ if(browserStderr)console.error(browserStderr.replace(/DevTools listening on [^\r\n]+/g,'DevTools listening'));
+ throw error;
 }finally{await browser.close();await rm(temp,{recursive:true,force:true,maxRetries:3,retryDelay:100});}
