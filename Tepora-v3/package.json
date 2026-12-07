@@ -42,10 +42,10 @@
     "test:desktop-helper": "cargo test --locked --manifest-path desktop-helper/Cargo.toml"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.12.4"
+    "@tauri-apps/cli": "^2.13.0"
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "@earendil-works/pi-ai": "1.5.2"
+    "@earendil-works/pi-ai": "1.8.0"
   }
 }
