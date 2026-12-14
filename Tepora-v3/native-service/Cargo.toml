@@ -37,4 +37,4 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }
-rcgen = { version = "=0.14.10", default-features = false, features = ["crypto", "pem", "ring"] }
+rcgen = { version = "=0.14.12", default-features = false, features = ["crypto", "pem", "ring"] }
